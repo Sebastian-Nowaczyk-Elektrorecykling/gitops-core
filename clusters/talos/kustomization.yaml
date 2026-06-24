@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - applications/00-project.yaml
+  - applications/00-namespaces.yaml
+  - applications/10-cnpg-operator.yaml
+  - applications/10-rook-ceph-operator.yaml
+  - applications/11-ceph-csi-drivers.yaml
+  - applications/20-rook-ceph-cluster.yaml
+  - applications/30-keycloak-postgres.yaml
+  - applications/31-gitea-postgres.yaml
+  - applications/35-keycloak-prereqs.yaml
+  - applications/36-gitops-gitea-prereqs.yaml
+  - applications/40-keycloak.yaml
+  - applications/50-argocd-sso.yaml
+  - applications/60-gitops-gitea.yaml

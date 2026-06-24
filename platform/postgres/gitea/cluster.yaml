@@ -1,0 +1,26 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: gitops-gitea-db
+  namespace: gitops-gitea
+spec:
+  instances: 3
+  primaryUpdateStrategy: unsupervised
+  storage:
+    storageClass: ceph-block
+    size: 20Gi
+  walStorage:
+    storageClass: ceph-block
+    size: 10Gi
+  bootstrap:
+    initdb:
+      database: gitea
+      owner: gitea
+  monitoring:
+    enablePodMonitor: false
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 2Gi

@@ -1,0 +1,112 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitops-gitea
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "50"
+spec:
+  project: platform
+  source:
+    repoURL: https://dl.gitea.com/charts/
+    chart: gitea
+    targetRevision: 12.6.0
+    helm:
+      releaseName: gitops-gitea
+      valuesObject:
+        global:
+          storageClass: ceph-block
+        replicaCount: 1
+        strategy:
+          type: Recreate
+        persistence:
+          enabled: true
+          create: true
+          mount: true
+          storageClass: ceph-block
+          size: 20Gi
+        postgresql-ha:
+          enabled: false
+        postgresql:
+          enabled: false
+        valkey-cluster:
+          enabled: false
+        valkey:
+          enabled: true
+          architecture: standalone
+          primary:
+            persistence:
+              enabled: true
+              storageClass: ceph-block
+              size: 8Gi
+        gitea:
+          admin:
+            existingSecret: gitea-admin
+          oauth:
+            - name: Keycloak
+              provider: openidConnect
+              key: gitops-gitea
+              existingSecret: gitea-oauth-keycloak
+              autoDiscoverUrl: https://sso.example.com/realms/homelab/.well-known/openid-configuration
+              scopes: openid email profile
+              groupClaimName: groups
+              adminGroup: /gitops-gitea-admins
+              restrictedGroup: ""
+          config:
+            APP_NAME: GitOps Gitea
+            server:
+              DOMAIN: git.example.com
+              ROOT_URL: https://git.example.com/
+              SSH_DOMAIN: git.example.com
+            database:
+              DB_TYPE: postgres
+              HOST: gitops-gitea-db-rw.gitops-gitea.svc.cluster.local:5432
+              NAME: gitea
+              USER: gitea
+              SCHEMA: public
+            service:
+              DISABLE_REGISTRATION: false
+              ALLOW_ONLY_EXTERNAL_REGISTRATION: true
+              SHOW_REGISTRATION_BUTTON: false
+            openid:
+              ENABLE_OPENID_SIGNIN: true
+              ENABLE_OPENID_SIGNUP: true
+          additionalConfigFromEnvs:
+            - name: GITEA__DATABASE__PASSWD
+              valueFrom:
+                secretKeyRef:
+                  name: gitops-gitea-db-app
+                  key: password
+        ingress:
+          enabled: true
+          className: ""
+          hosts:
+            - host: git.example.com
+              paths:
+                - path: /
+                  pathType: Prefix
+          tls:
+            - secretName: gitops-gitea-tls
+              hosts:
+                - git.example.com
+        service:
+          http:
+            type: ClusterIP
+          ssh:
+            type: ClusterIP
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gitops-gitea
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 20s
+        factor: 2
+        maxDuration: 10m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
